@@ -66,6 +66,7 @@ PG_FUNCTION_INFO_V1(relaccess_stats_dump);
 PG_FUNCTION_INFO_V1(relaccess_stats_fillfactor);
 PG_FUNCTION_INFO_V1(relaccess_stats_from_dump);
 
+static void relaccess_check_shmem(void);
 static void relaccess_stats_update_internal(void);
 static void relaccess_dump_to_files(bool only_this_db);
 static void relaccess_dump_to_files_internal(HTAB *files);
@@ -469,12 +470,25 @@ static void relaccess_xact_callback(XactEvent event, void *arg) {
   }
 }
 
+static void relaccess_check_shmem(void) {
+  if (!data || !relaccesses) {
+    ereport(ERROR,
+            (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+             errmsg("gp_relaccess_stats must be loaded via "
+                    "shared_preload_libraries"),
+             errhint("Add gp_relaccess_stats to shared_preload_libraries "
+                     "and restart the server.")));
+  }
+}
+
 Datum relaccess_stats_update(PG_FUNCTION_ARGS) {
+  relaccess_check_shmem();
   relaccess_stats_update_internal();
   PG_RETURN_VOID();
 }
 
 Datum relaccess_stats_dump(PG_FUNCTION_ARGS) {
+  relaccess_check_shmem();
   LWLockAcquire(data->relaccess_ht_lock, LW_EXCLUSIVE);
   relaccess_dump_to_files(true);
   LWLockRelease(data->relaccess_ht_lock);
@@ -482,6 +496,7 @@ Datum relaccess_stats_dump(PG_FUNCTION_ARGS) {
 }
 
 Datum relaccess_stats_fillfactor(PG_FUNCTION_ARGS) {
+  relaccess_check_shmem();
   LWLockAcquire(data->relaccess_ht_lock, LW_SHARED);
   int16_t fillfactor = hash_get_num_entries(relaccesses) * 100 / relaccess_size;
   LWLockRelease(data->relaccess_ht_lock);

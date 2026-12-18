@@ -1,0 +1,43 @@
+ GP_IGNORE: formatted by atmsort.pm
+-- Run against a server without gp_relaccess_stats in shared_preload_libraries:
+-- make installcheck REGRESS=gp_relaccess_stats_no_preload
+CREATE EXTENSION gp_relaccess_stats;
+SET search_path TO relaccess;
+-- Record the backend PID to verify each error preserves the same session.
+SELECT pg_backend_pid() AS original_backend_pid \gset
+-- These functions need shared memory and should report a configuration error.
+SELECT relaccess_stats_update();
+ERROR:  gp_relaccess_stats must be loaded via shared_preload_libraries
+HINT:  Add gp_relaccess_stats to shared_preload_libraries and restart the server.
+SELECT pg_backend_pid() = :original_backend_pid AS same_backend_after_update;
+ same_backend_after_update 
+---------------------------
+ t
+(1 row)
+
+SELECT relaccess_stats_dump();
+ERROR:  gp_relaccess_stats must be loaded via shared_preload_libraries
+HINT:  Add gp_relaccess_stats to shared_preload_libraries and restart the server.
+SELECT pg_backend_pid() = :original_backend_pid AS same_backend_after_dump;
+ same_backend_after_dump 
+-------------------------
+ t
+(1 row)
+
+SELECT relaccess_stats_fillfactor();
+ERROR:  gp_relaccess_stats must be loaded via shared_preload_libraries
+HINT:  Add gp_relaccess_stats to shared_preload_libraries and restart the server.
+SELECT pg_backend_pid() = :original_backend_pid AS same_backend_after_fillfactor;
+ same_backend_after_fillfactor 
+-------------------------------
+ t
+(1 row)
+
+-- Reading dump files does not require shared memory.
+SELECT count(*) FROM __get_db_stats_from_dump();
+ count 
+-------
+     0
+(1 row)
+
+DROP EXTENSION gp_relaccess_stats;
