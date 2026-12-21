@@ -234,9 +234,9 @@ void _PG_init(void) {
   if (Gp_role != GP_ROLE_DISPATCH) {
     return;
   }
-  if (!process_shared_preload_libraries_in_progress) {
-    return;
-  }
+  if (!process_shared_preload_libraries_in_progress)
+    ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                errmsg("gp_relaccess_stats must be loaded via shared_preload_libraries")));
 
   DefineCustomIntVariable(
       "gp_relaccess_stats.max_tables",
